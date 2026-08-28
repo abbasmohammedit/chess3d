@@ -46,15 +46,22 @@ def cone(radius=0.5, height=1.0, resolution=16):
 # NOTE: Ursina 7.0.0's color.rgb() expects 0.0-1.0 values and does NOT
 # normalize 0-255 input. Passing 0-255 to color.rgb() produces out-of-range
 # colors that render as white. color.rgb32() is the 0-255 variant.
-LIGHT_SQUARE = color.rgb32(238, 216, 174)
-DARK_SQUARE = color.rgb32(179, 133, 97)
-SELECT_COLOR = color.rgb32(246, 246, 105)
-MOVE_COLOR = color.rgb32(120, 200, 210)
-CAPTURE_COLOR = color.rgb32(220, 90, 80)
-WHITE_PIECE = color.rgb32(200, 200, 205)   # soft grey, easier on the eyes than pure white
-BLACK_PIECE = color.rgb32(45, 45, 50)
-OUTLINE_COLOR = color.rgb32(20, 20, 24)     # dark edge drawn behind each part
-SHADOW_COLOR = color.rgba32(0, 0, 0, 90)    # soft translucent contact shadow
+# ---- Chess Titans-inspired color grade ----
+# A warm, glassy palette: cream + mahogany board, frosted-cream and smoky
+# charcoal "glass" pieces, warm gold highlights, and a warm ambient background.
+# NOTE: Ursina 7.0.0's color.rgb() expects 0.0-1.0 values and does NOT
+# normalize 0-255 input; color.rgb32() is the 0-255 variant used throughout.
+LIGHT_SQUARE = color.rgb32(245, 226, 190)   # warm polished cream
+DARK_SQUARE = color.rgb32(150, 95, 66)      # rich mahogany brown
+SELECT_COLOR = color.rgb32(250, 224, 120)   # warm gold selection glow
+MOVE_COLOR = color.rgb32(150, 205, 190)     # soft jade for quiet moves
+CAPTURE_COLOR = color.rgb32(214, 120, 90)   # warm terracotta for captures
+WHITE_PIECE = color.rgb32(232, 224, 205)    # frosted cream "glass" white
+BLACK_PIECE = color.rgb32(60, 56, 62)       # smoky charcoal, not pure black
+OUTLINE_COLOR = color.rgb32(38, 30, 28)     # warm dark edge
+SHADOW_COLOR = color.rgba32(30, 18, 10, 95)  # warm-tinted soft contact shadow
+FRAME_COLOR = color.rgb32(74, 46, 30)       # dark walnut frame
+BACKGROUND_COLOR = color.rgb32(58, 48, 44)  # warm dim room tone
 BOARD_OFFSET = -3.5  # centers the 8x8 board around the origin
 
 
@@ -223,7 +230,7 @@ class ChessGame3D:
         # A wooden frame under the board.
         Entity(
             model="cube",
-            color=color.rgb32(90, 60, 40),
+            color=FRAME_COLOR,
             position=(0, -0.2, 0),
             scale=(9.2, 0.3, 9.2),
             shader=unlit_shader,
@@ -454,7 +461,7 @@ def run():
     global GAME
     app = Ursina()
     window.title = "Chess 3D"
-    window.color = color.rgb32(30, 33, 40)
+    window.color = BACKGROUND_COLOR
     # Explicit integer window size avoids Panda3D "Invalid integer value for
     # ConfigVariable win-size" warnings when the default is computed as a float.
     window.size = (1280, 720)
