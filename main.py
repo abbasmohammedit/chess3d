@@ -12,12 +12,17 @@ Controls:
     - Click a highlighted square to move.
     - On promotion, press Q / R / B / N to choose the piece.
     - Press U to undo, R to restart (also restarts after game over).
+    - Press M to toggle opponent: 2-player (hot-seat) vs computer.
+    - Press C to choose your color vs the computer (restarts the game).
+      White always moves first, so if you pick Black the computer opens.
+    - Press + / - to raise / lower the computer's difficulty (levels 1-5).
 """
 
 import sys
 import pygame
 
 import chess_engine
+from ai import ChessAI
 
 # ---- Layout constants ---- #
 BOARD_SIZE = 640                      # board is 640x640 px
@@ -105,19 +110,36 @@ def highlight_squares(screen, gs, selected, valid_moves):
                 pygame.draw.circle(screen, HIGHLIGHT_MOVE, (cx, cy), SQUARE // 6)
 
 
-def draw_panel(screen, gs, font, big_font):
-    """Draw the side panel with turn info and game status."""
+def draw_panel(screen, gs, font, big_font, vs_computer=False, ai_level=3,
+               ai_thinking=False, human_is_white=True):
+    """Draw the side panel with turn info, opponent mode, and game status."""
     pygame.draw.rect(screen, PANEL_BG, (BOARD_SIZE, 0, PANEL_WIDTH, HEIGHT))
     x = BOARD_SIZE + 16
     y = 24
 
     title = big_font.render("Chess", True, TEXT_COLOR)
     screen.blit(title, (x, y))
-    y += 60
+    y += 56
+
+    # Opponent mode line.
+    if vs_computer:
+        mode_line = f"vs Computer (Lv {ai_level})"
+    else:
+        mode_line = "2 Players (hot-seat)"
+    screen.blit(font.render(mode_line, True, (180, 200, 160)), (x, y))
+    y += 30
+
+    # Which color the human plays (only meaningful vs the computer).
+    if vs_computer:
+        you = "White" if human_is_white else "Black"
+        screen.blit(font.render(f"You play: {you}", True, (180, 200, 160)), (x, y))
+        y += 30
+    else:
+        y += 10
 
     if gs.checkmate:
         winner = "Black" if gs.white_to_move else "White"
-        lines = [f"Checkmate!", f"{winner} wins.", "", "Press R to restart"]
+        lines = ["Checkmate!", f"{winner} wins.", "", "Press R to restart"]
     elif gs.stalemate:
         lines = ["Stalemate.", "Draw.", "", "Press R to restart"]
     else:
@@ -125,6 +147,8 @@ def draw_panel(screen, gs, font, big_font):
         lines = [f"Turn: {turn}"]
         if gs.in_check():
             lines.append("Check!")
+        if ai_thinking:
+            lines.append("Computer thinking...")
 
     for line in lines:
         surface = font.render(line, True, TEXT_COLOR)
@@ -132,8 +156,10 @@ def draw_panel(screen, gs, font, big_font):
         y += 32
 
     # Controls hint at the bottom.
-    y = HEIGHT - 130
-    for hint in ["Controls:", "Click to move", "U = undo", "R = restart"]:
+    y = HEIGHT - 190
+    hints = ["Controls:", "Click to move", "U = undo", "R = restart",
+             "M = toggle opponent", "C = choose color", "+/- = difficulty"]
+    for hint in hints:
         surface = font.render(hint, True, (150, 160, 170))
         screen.blit(surface, (x, y))
         y += 28
@@ -187,6 +213,20 @@ def main():
     selected = None           # (row, col) of the currently selected piece
     move_made = False         # recompute valid moves only when needed
 
+    # ---- AI opponent state ----
+    vs_computer = False       # False = 2-player hot-seat; True = play the computer
+    ai_level = 3              # difficulty 1-5
+    ai = ChessAI(level=ai_level)
+    human_is_white = True     # which color the human plays vs the computer
+    ai_thinking = False       # true for one frame so we can render "thinking..."
+
+    def human_to_move():
+        """Is it a human's turn right now?"""
+        if not vs_computer:
+            return True
+        # The human is to move when the side to move matches their color.
+        return gs.white_to_move == human_is_white
+
     running = True
     while running:
         for event in pygame.event.get():
@@ -196,6 +236,8 @@ def main():
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                 if gs.checkmate or gs.stalemate:
                     continue
+                if not human_to_move():
+                    continue   # ignore clicks while the computer is to move
                 square = get_square_under_mouse(pygame.mouse.get_pos())
                 if square is None:
                     continue
@@ -235,23 +277,63 @@ def main():
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_u:
+                    # Undo. Against the computer, undo two half-moves so it
+                    # comes back to the human's turn.
                     gs.undo_move()
+                    if vs_computer and gs.move_log:
+                        gs.undo_move()
                     selected = None
                     move_made = True
                 elif event.key == pygame.K_r:
                     gs = chess_engine.GameState()
                     selected = None
                     move_made = True
+                elif event.key == pygame.K_m:
+                    # Toggle opponent between hot-seat and computer.
+                    vs_computer = not vs_computer
+                    selected = None
+                    ai_thinking = False
+                elif event.key == pygame.K_c:
+                    # Choose your color vs the computer. Switching sides
+                    # restarts the game (White always moves first).
+                    human_is_white = not human_is_white
+                    gs = chess_engine.GameState()
+                    valid_moves = gs.get_valid_moves()
+                    selected = None
+                    ai_thinking = False
+                elif event.key in (pygame.K_PLUS, pygame.K_EQUALS, pygame.K_KP_PLUS):
+                    ai_level = min(5, ai_level + 1)
+                    ai.set_level(ai_level)
+                elif event.key in (pygame.K_MINUS, pygame.K_KP_MINUS):
+                    ai_level = max(1, ai_level - 1)
+                    ai.set_level(ai_level)
 
         if move_made:
             valid_moves = gs.get_valid_moves()
             move_made = False
 
+        # ---- Computer's turn ----
+        # If playing the computer and it's the AI's move (game not over),
+        # render a "thinking" frame first, then compute and play its move.
+        if (vs_computer and not gs.checkmate and not gs.stalemate
+                and not human_to_move()):
+            if not ai_thinking:
+                ai_thinking = True   # let one frame draw the "thinking" note
+            else:
+                ai_move = ai.choose_move(gs)
+                if ai_move is not None:
+                    gs.make_move(ai_move)
+                    valid_moves = gs.get_valid_moves()
+                selected = None
+                ai_thinking = False
+
         # ---- Render ---- #
         draw_board(screen)
         highlight_squares(screen, gs, selected, valid_moves)
         draw_pieces(screen, gs.board, piece_font)
-        draw_panel(screen, gs, ui_font, big_font)
+        draw_panel(screen, gs, ui_font, big_font,
+                   vs_computer=vs_computer, ai_level=ai_level,
+                   ai_thinking=ai_thinking, human_is_white=human_is_white)
 
         pygame.display.flip()
         clock.tick(FPS)
