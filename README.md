@@ -17,9 +17,23 @@ It comes in two versions that share the same rules engine:
 - Castling, en passant, and pawn promotion
 - Undo and restart
 - Turn-based two-player (hot-seat) on one machine
+- **Computer opponent (AI) with 5 difficulty levels**
 - 3D board you can orbit around and zoom, with piece outlines and contact shadows
 
-AI opponent, sound, and save/load are on the roadmap.
+Sound and save/load are on the roadmap.
+
+## Playing against the computer
+
+Both the 2D and 3D versions include an AI opponent (see `ai.py`), using minimax
+search with alpha-beta pruning and positional evaluation.
+
+- Press **M** to toggle between 2-player hot-seat and playing the computer.
+- Press **C** to choose your color (White or Black). This restarts the game.
+  White always moves first, so if you pick Black the computer opens the game.
+- Press **+ / -** to raise or lower the difficulty (levels 1-5).
+
+Difficulty levels: 1 is easy (shallow, semi-random), 5 is strongest (deeper
+search, slower to move).
 
 ## Requirements
 
@@ -84,8 +98,10 @@ Highlighting:
 ```
 chess/
 ├── chess_engine.py    # Board state, move generation, rules (no UI)
+├── ai.py              # Computer opponent (minimax + alpha-beta), no UI
 ├── main.py            # 2D Pygame front end
 ├── main_3d.py         # 3D Ursina front end
+├── assets/            # 3D model assets (currently a sculpted knight)
 ├── requirements.txt
 ├── LICENSE
 └── README.md
