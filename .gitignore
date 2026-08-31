@@ -13,6 +13,9 @@ build/
 dist/
 *.spec
 
+# Ursina model cache
+models_compressed/
+
 # OS / editor cruft
 .DS_Store
 Thumbs.db
